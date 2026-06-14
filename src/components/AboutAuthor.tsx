@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from "react-i18next";
 import {
     MapPin,
@@ -9,16 +9,9 @@ import {
     GraduationCap,
     Clock
 } from "lucide-react";
-import { useIntersectionObserver } from "@/hooks/useIntersectionObserver";
 import { cn } from "@/lib/utils";
 import profilePhoto from "@/assets/profile-photo.jpg";
 import LivingResumeCard from "./LivingResumeCard";
-
-// Check for reduced motion preference
-const prefersReducedMotion = () => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-};
 
 const XIcon = ({ className }: { className?: string }) => (
     <svg
@@ -31,63 +24,20 @@ const XIcon = ({ className }: { className?: string }) => (
 );
 
 const AboutAuthor = () => {
-    const { t, i18n } = useTranslation();
-    const targetCount = 12847;
-    const duration = 2000;
-
-    // Initialize count based on reduced motion preference
-    const [count, setCount] = useState(() => prefersReducedMotion() ? targetCount : 0);
-    const [hasAnimated, setHasAnimated] = useState(false);
-    const counterRef = useRef<HTMLDivElement>(null);
-
-    const { elementRef, isVisible } = useIntersectionObserver({
-        threshold: 0.5,
-        triggerOnce: true
-    });
-
-    // Combine refs for the counter tile
-    const setRefs = useCallback((node: HTMLDivElement | null) => {
-        counterRef.current = node;
-        (elementRef as React.MutableRefObject<HTMLElement | null>).current = node;
-    }, [elementRef]);
+    const { t } = useTranslation();
+    const [readerCount, setReaderCount] = useState("...");
 
     useEffect(() => {
-        // Skip animation if already animated or user prefers reduced motion
-        if (!isVisible || hasAnimated || prefersReducedMotion()) {
-            if (isVisible && !hasAnimated) {
-                setCount(targetCount);
-                setHasAnimated(true);
-            }
-            return;
-        }
-
-        setHasAnimated(true);
-        let startTime: number | null = null;
-        let animationId: number;
-
-        const animate = (timestamp: number) => {
-            if (!startTime) startTime = timestamp;
-            const progress = Math.min((timestamp - startTime) / duration, 1);
-            // Ease-out cubic
-            const easeOut = 1 - Math.pow(1 - progress, 3);
-            setCount(Math.floor(easeOut * targetCount));
-            if (progress < 1) {
-                animationId = requestAnimationFrame(animate);
-            }
-        };
-
-        animationId = requestAnimationFrame(animate);
-
-        return () => {
-            if (animationId) {
-                cancelAnimationFrame(animationId);
-            }
-        };
-    }, [isVisible, hasAnimated]);
-
-    const formatNumber = (num: number) => {
-        return new Intl.NumberFormat(i18n.language === 'pt' ? 'pt-BR' : 'en-US').format(num);
-    };
+        fetch("https://raidhosn.goatcounter.com/counter/TOTAL.json")
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error("Unable to load reader count");
+                }
+                return res.json();
+            })
+            .then(data => { if (data?.count) setReaderCount(data.count); })
+            .catch(() => setReaderCount(""));
+    }, []);
 
     const socialLinks = [
         { icon: Mail, href: "mailto:raidhosn1972@gmail.com", label: "Email Raed" },
@@ -218,7 +168,6 @@ const AboutAuthor = () => {
 
                     {/* Tile 4: Readers Counter */}
                     <div
-                        ref={setRefs}
                         className="col-span-6 md:col-span-4 bg-white rounded-2xl p-8 shadow-sm border border-[#EDF2F7] flex flex-col items-center justify-center text-center transition-all duration-300 motion-reduce:transition-none hover:-translate-y-1 hover:shadow-xl motion-reduce:hover:translate-y-0"
                         aria-live="polite"
                         aria-atomic="true"
@@ -228,13 +177,13 @@ const AboutAuthor = () => {
                             className="text-[clamp(2rem,6vw,3rem)] font-semibold text-[#4A9B9B] leading-none mb-2"
                             style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
                         >
-                            {formatNumber(count)}
+                            {readerCount}
                         </span>
                         <span className="text-[11px] uppercase tracking-[1.5px] font-medium text-[#64748B]" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                             Readers
                         </span>
                         <span className="text-[12px] text-[#64748B] mt-1" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                            since January 2006
+                            {t('about.readersSince')}
                         </span>
                     </div>
 
